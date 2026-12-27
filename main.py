@@ -33,6 +33,17 @@ def get_min_max_by_time(hour=None, minute=None):
         hour = time_bj.hour
     if minute is None:
         minute = time_bj.minute
+    # 支持按时段指定固定区间：CONFIG 里加 "STEP_RANGES": {"8": [9400, 11500], "22": [23333, 27888]}
+    # 键是北京时间的小时数，命中则直接使用该区间，未命中仍按时间比例缩放
+    try:
+        _ranges = config.get('STEP_RANGES') or dict()
+        _custom = _ranges.get(str(hour))
+        if _custom is None:
+            _custom = _ranges.get(hour)
+        if isinstance(_custom, (list, tuple)) and len(_custom) >= 2:
+            return int(_custom[0]), int(_custom[1])
+    except Exception:
+        pass
     time_rate = min((hour * 60 + minute) / (22 * 60), 1)
     min_step = get_int_value_default(config, 'MIN_STEP', 18000)
     max_step = get_int_value_default(config, 'MAX_STEP', 25000)
