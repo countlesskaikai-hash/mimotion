@@ -33,15 +33,26 @@ def get_min_max_by_time(hour=None, minute=None):
         hour = time_bj.hour
     if minute is None:
         minute = time_bj.minute
-    # 支持按时段指定固定区间：CONFIG 里加 "STEP_RANGES": {"8": [9400, 11500], "22": [23333, 27888]}
-    # 键是北京时间的小时数，命中则直接使用该区间，未命中仍按时间比例缩放
+    # 支持按时段指定固定区间：CONFIG 里加 "STEP_RANGES": {"8": [17988, 21500], "22": [33333, 37888]}
+    # 键是北京时间的小时数。命中该小时直接用该区间；未命中的小时"向下取整"到最近的一档，
+    # 这样一天里任何时刻跑（包括凌晨/清晨的补跑）都不会写出比首档下限更小的值。
     try:
         _ranges = config.get('STEP_RANGES') or dict()
-        _custom = _ranges.get(str(hour))
-        if _custom is None:
-            _custom = _ranges.get(hour)
-        if isinstance(_custom, (list, tuple)) and len(_custom) >= 2:
-            return int(_custom[0]), int(_custom[1])
+        _norm = dict()
+        for _k, _v in _ranges.items():
+            try:
+                _h = int(_k)
+            except Exception:
+                continue
+            if isinstance(_v, (list, tuple)) and len(_v) >= 2:
+                _norm[_h] = _v
+        if _norm:
+            _hours = sorted(_norm.keys())
+            _slot = _hours[0]
+            for _h in _hours:
+                if hour >= _h:
+                    _slot = _h
+            return int(_norm[_slot][0]), int(_norm[_slot][1])
     except Exception:
         pass
     time_rate = min((hour * 60 + minute) / (22 * 60), 1)
